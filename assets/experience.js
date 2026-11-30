@@ -10,13 +10,24 @@
   };
   const hasG = !!(W.gsap && W.ScrollTrigger);
   H.classList.add('js');
-  if (reduce || !hasG) H.classList.add('no-motion');
+  if (reduce || (!hasG && d.querySelector('.lx, .tv-stage, [data-env]'))) H.classList.add('no-motion');
+  // fotos da tirolesa: carregam por trecho (o src vem do data-src), e só aparecem depois de prontas
+  const loadImg = (im, lazy) => {
+    if (!im || im.dataset.ld || !im.dataset.src) return; im.dataset.ld = '1';
+    im.addEventListener('load', () => im.classList.add('ok'), { once: true });
+    if (lazy) im.loading = 'lazy';
+    if (im.dataset.sizes) im.sizes = im.dataset.sizes;
+    if (im.dataset.srcset) im.srcset = im.dataset.srcset;
+    im.src = im.dataset.src;
+    if (im.complete && im.naturalWidth) im.classList.add('ok');
+  };
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const ramp = (a, b, x) => clamp((x - a) / (b - a), 0, 1);
   const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 
   /* ---------- títulos divididos em palavras ---------- */
   d.querySelectorAll('.sw').forEach(el => {
+    if (el.closest('[data-hero]')) return;
     let i = 0;
     const walk = node => [...node.childNodes].forEach(n => {
       if (n.nodeType === 3) {
@@ -73,20 +84,19 @@
       const here = location.pathname.split('/').pop() || 'index.html';
       if (href.split('#')[0] === here && href.includes('#')) return;
       e.preventDefault(); ss.set('pt', '1'); pt.classList.add('leave');
-      setTimeout(() => { location.href = href; }, 720);
+      setTimeout(() => { location.href = href; }, 380);
     });
     W.addEventListener('pageshow', ev => { if (ev.persisted) pt.classList.remove('leave'); });
   }
 
   /* ---------- rolagem suave ---------- */
   let lenis = null;
-  if (hasG && !reduce && W.Lenis) {
+  if (!reduce && W.Lenis) {
     lenis = new W.Lenis({ lerp: .085, wheelMultiplier: .9, smoothTouch: false });
     W.__lenis = lenis;
-    lenis.on('scroll', W.ScrollTrigger.update);
-    W.gsap.ticker.add(t => lenis.raf(t * 1000));
-    W.gsap.ticker.lagSmoothing(0);
-    d.addEventListener('click', e => {
+    if (hasG) { lenis.on('scroll', W.ScrollTrigger.update); W.gsap.ticker.add(t => lenis.raf(t * 1000)); W.gsap.ticker.lagSmoothing(0); }
+    else { lenis.destroy(); lenis = null; W.__lenis = null; }
+    if (lenis) d.addEventListener('click', e => {
       const a = e.target.closest('a[href*="#"]'); if (!a) return;
       const [path, hash] = a.getAttribute('href').split('#');
       const here = location.pathname.split('/').pop() || 'index.html';
@@ -118,7 +128,7 @@
     lx.addEventListener('pointermove', aim);
     lx.addEventListener('pointerdown', aim);
     const hint = lx.querySelector('.lx-hint');
-    if (hint && !fine) hint.lastChild.textContent = 'Toque na foto e ilumine a Tenda Monreale';
+    if (hint && !fine) hint.lastChild.textContent = 'Toque na foto e acenda as luzes';
     lx.querySelectorAll('[data-lights]').forEach(b => b.addEventListener('click', lightsOn));
     const loop = now => {
       if (!run) return;
@@ -144,7 +154,7 @@
       heroScroll = p => {
         scrollR = p < .04 ? 0 : base() + (big() - base()) * ease(ramp(.04, .78, p));
         if (p > .78) lightsOn();
-        ui.style.opacity = (1 - ramp(.45, .92, p)).toFixed(3);
+        const uo = 1 - ramp(.45, .92, p); ui.style.opacity = uo.toFixed(3); ui.style.visibility = uo < .04 ? 'hidden' : '';
         ui.style.transform = `translateY(${(-p * 70).toFixed(1)}px)`;
         st.style.setProperty('--s', (1.1 - .1 * p).toFixed(4));
       };
@@ -191,35 +201,37 @@
     } else { started = true; show(0); }
   });
 
-  if (!hasG || reduce) return;
+  if (!hasG || reduce) { d.querySelectorAll('.tv-it img[data-src]').forEach(im => loadImg(im, true)); return; }
   const { gsap, ScrollTrigger: ST } = W;
   gsap.registerPlugin(ST);
 
   /* ---------- rolar acende as luzes do topo ---------- */
-  if (lx && heroScroll) ST.create({ trigger: lx, start: 'top top', end: '+=85%', pin: true, scrub: true, onUpdate: s => heroScroll(s.progress) });
+  if (lx && heroScroll) ST.create({ trigger: lx.closest('.lx-wrap') || lx, start: 'top top', end: 'bottom bottom', scrub: true, onUpdate: s => heroScroll(s.progress) });
 
   /* ---------- parallax nas fotos ---------- */
   d.querySelectorAll('.fig[data-px] .px').forEach(px => gsap.fromTo(px, { yPercent: -4 }, { yPercent: 4, ease: 'none', scrollTrigger: { trigger: px.parentElement, start: 'top bottom', end: 'bottom top', scrub: true } }));
   d.querySelectorAll('[data-speed]').forEach(el => gsap.fromTo(el, { y: () => +el.dataset.speed * 90 }, { y: () => -el.dataset.speed * 90, ease: 'none', scrollTrigger: { trigger: el, start: 'top bottom', end: 'bottom top', scrub: true, invalidateOnRefresh: true } }));
 
-  /* ---------- a travessia: tirolesa em primeira pessoa (as fotos de cada lugar passam por você) ---------- */
+  /* ---------- a tirolesa: um passeio pelo Château em primeira pessoa (as fotos passam por você, sem nome de lugar) ---------- */
   const tv = d.querySelector('.tv-stage');
   if (tv) {
     const q = s => tv.querySelector(s), qa = s => [...tv.querySelectorAll(s)];
     const cam = q('.tv-cam'), world = q('.tv-world'), bgs = qa('.tv-bg'), dust = qa('.tv-dust i');
-    const goEl = q('.tv-go'), nowEl = q('.tv-now'), bar = q('.tv-prog > i'), ticks = qa('.tv-prog button'), snd = q('.tv-snd');
+    const goEl = q('.tv-go'), bar = q('.tv-prog > i'), ticks = qa('.tv-prog button'), snd = q('.tv-snd');
     const items = qa('.tv-it').map(el => ({
+      prov: el.classList.contains('prov'), ld: false,
       el, z: +el.dataset.z, x: +(el.dataset.x || 0), y: +(el.dataset.y || 0), xm: +(el.dataset.xm || el.dataset.x || 0), ym: +(el.dataset.ym || el.dataset.y || 0),
       img: el.querySelector('img'), v: null, b: 0
     }));
-    const chWrap = q('.tv-chs'), chEls = qa('.tv-ch'), titles = chEls.filter(c => !c.classList.contains('tv-fim')), fimEl = q('.tv-fim');
-    const P = 1000, END = +tv.dataset.end || 13600, GAP = +tv.dataset.gap || 3000;
-    // o título de cada lugar: aparece limpo no centro, cresce e sai antes das fotos passarem
-    const titleAt = (k, camZ) => {
-      const a = k * GAP - 380, b = k * GAP + 1250, u = (camZ - a) / (b - a);
-      if (u <= 0 || u >= 1) return k === 0 && u <= 0 ? [1, .88] : [0, 1];
-      const o = k === 0 ? 1 - ramp(.5, 1, u) : ramp(0, .28, u) * (1 - ramp(.62, 1, u));
-      return [o, .88 + .26 * u];
+    const P = 1000, END = +tv.dataset.end || 14000;
+    const CH = (tv.dataset.chz || '0').split(',').map(Number);     // onde começa cada trecho (troca o fundo)
+    // frases de efeito (data-k = trecho em que aparecem) e o encerramento "Fin"
+    const chWrap = q('.tv-chs'), frases = qa('.tv-fr'), fimEl = q('.tv-fim');
+    const fraseAt = (k, camZ) => {
+      const a = k === 0 ? -400 : CH[k] - 380, b = CH[k] + 820, u = (camZ - a) / (b - a);
+      if (u <= 0 || u >= 1) return [k === 0 && u <= 0 ? 1 : 0, .94];
+      const o = k === 0 ? 1 - ramp(.55, 1, u) : ramp(0, .26, u) * (1 - ramp(.6, 1, u));
+      return [o, .94 + .1 * u];
     };
 
     // poeira de luz no ar (gerada aqui, sem imagem extra)
@@ -248,7 +260,7 @@
       vw = tv.clientWidth; vh = tv.clientHeight; por = vh > vw * 1.05; sF = clamp(Math.min(vw, vh * 1.5) / 1440, .52, 1.15);
       svg.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
       items.forEach(it => { const x = por ? it.xm : it.x, y = por ? it.ym : it.y; it.el.style.transform = `translate(-50%, -50%) translate3d(${x}vw, ${y}vh, ${it.z}px)`; });
-      ticks.forEach((b, i) => { b.style.left = (clamp((i * GAP + 150) / END, 0, 1) * 100).toFixed(1) + '%'; });
+      ticks.forEach((b, i) => { b.style.left = (clamp((CH[i] + 300) / END, 0, 1) * 100).toFixed(1) + '%'; });
     };
 
     // o som do vento (só toca se a pessoa ligar)
@@ -307,20 +319,22 @@
       cam.style.perspectiveOrigin = `${ox.toFixed(2)}% ${oy.toFixed(2)}%`;
       world.style.transform = `translate3d(${(-lx * 16).toFixed(1)}px, ${(bob - ly * 10).toFixed(1)}px, ${camZ.toFixed(1)}px) rotateZ(${sway.toFixed(3)}deg)`;
       const bl = por ? 0 : vel * 2.6;
-      // títulos sobrepostos (com um véu escuro atrás para ler bem)
+      // frases: aparecem limpas no centro, crescem e saem antes das fotos do trecho passarem
       let tmax = 0;
-      titles.forEach((c, i) => {
-        const [o, sc] = titleAt(i, camZ); tmax = Math.max(tmax, o);
+      frases.forEach((c, i) => {
+        const [o, sc] = fraseAt(c.dataset.k != null ? +c.dataset.k : i, camZ); tmax = Math.max(tmax, o);
         c.style.opacity = o.toFixed(3); c.style.transform = `scale(${sc.toFixed(4)})`;
       });
-      const fo = ramp(END - 1250, END - 520, camZ);
-      fimEl.style.opacity = fo.toFixed(3); fimEl.style.transform = `scale(${(.9 + .1 * fo).toFixed(4)})`;
-      chWrap.style.setProperty('--scrim', Math.max(tmax, fo).toFixed(3));
-      const dim = 1 - .6 * tmax;
+      const fo = fimEl ? ramp(END - 1350, END - 520, camZ) : 0;
+      if (fimEl) { fimEl.style.opacity = fo.toFixed(3); fimEl.style.transform = `scale(${(.92 + .08 * fo).toFixed(4)})`; }
+      if (chWrap) chWrap.style.setProperty('--scrim', Math.max(tmax, fo).toFixed(3));
+      const dim = 1 - .78 * Math.max(tmax, fo);
       items.forEach(it => {
         const rel = it.z + camZ;
-        let o = ramp(-6200, -4300, rel) * (1 - ramp(240, 620, rel));
-        if (rel < -800) o *= dim;
+        if (!it.ld && rel > -7200) { loadImg(it.img); it.ld = true; }
+        let o = ramp(-5600, -3900, rel) * (1 - ramp(200, 560, rel));
+        if (it.prov) o *= 1 - ramp(-260, 60, rel);      // recorte de colagem: some antes de ficar grande
+        o *= dim;
         it.el.style.opacity = o.toFixed(3);
         const vis = o > .003;
         if (vis !== it.v) { it.el.style.visibility = vis ? 'visible' : 'hidden'; it.v = vis; }
@@ -329,9 +343,9 @@
           if (Math.abs(b - it.b) > .05) { it.img.style.filter = b > .1 ? `blur(${b.toFixed(2)}px)` : ''; it.b = b; }
         }
       });
-      // capítulo atual: fundo do lugar, nome no painel e marcas de progresso
-      const k = camZ < 120 ? -1 : clamp(Math.floor((camZ + 380) / GAP), 0, titles.length - 1);
-      if (k !== cur) { cur = k; bgs.forEach((bg, i) => bg.classList.toggle('on', i === Math.max(0, k))); nowEl.textContent = k < 0 ? 'Na plataforma' : titles[k].dataset.name; }
+      // trecho atual: fundo desfocado do lugar e marcas de progresso
+      let k = -1; if (camZ >= 120) { k = 0; CH.forEach((s, i) => { if (camZ >= s) k = i; }); }
+      if (k !== cur) { cur = k; bgs.forEach((bg, i) => bg.classList.toggle('on', i === Math.max(0, k))); }
       ticks.forEach((b, i) => b.classList.toggle('on', i <= k));
       bar.style.width = (prog * 100).toFixed(2) + '%';
       goEl.style.opacity = (1 - ramp(0, .03, prog)).toFixed(3);
@@ -350,18 +364,23 @@
       tx = clamp(((e.clientX - r.left) / r.width - .5) * 2, -1, 1); ty = clamp(((e.clientY - r.top) / r.height - .5) * 2, -1, 1);
     });
     tv.addEventListener('pointerleave', () => { tx = ty = 0; });
-    // os números I–IV levam direto a cada lugar
+    // as marcas da barra levam direto a cada trecho
     ticks.forEach((b, i) => b.addEventListener('click', () => {
       if (!trig) return;
-      const target = trig.start + (trig.end - trig.start) * clamp((i * GAP + 150) / END, 0, 1);
+      const target = trig.start + (trig.end - trig.start) * clamp((CH[i] + 300) / END, 0, 1);
       const L = W.__lenis; if (L) L.scrollTo(target, { duration: 1.8 }); else W.scrollTo({ top: target, behavior: 'smooth' });
     }));
 
     const loop = () => { if (!inView) return; render(tnow()); requestAnimationFrame(loop); };
+    // antes de a tirolesa entrar na tela, já carrega o primeiro trecho
+    new IntersectionObserver((es, ob) => { if (!es[0].isIntersecting) return; ob.disconnect(); items.forEach(it => { if (it.z > -7200) { loadImg(it.img); it.ld = true; } }); },
+      { rootMargin: '0px 0px 1600px 0px' }).observe(tv);
     layout(); render(0);
     W.addEventListener('resize', () => { layout(); render(tnow()); });
+    // no celular o passeio pede menos rolagem (a cliente sentiu "agonia" com telas presas ao rolar);
+    // a rolagem acompanha o comprimento do passeio, com a mesma velocidade por foto em qualquer extensão
     trig = ST.create({
-      trigger: tv, start: 'top top', end: () => '+=' + Math.round(innerHeight * 6.5), pin: true, scrub: .8,
+      trigger: tv, start: 'top top', end: () => '+=' + Math.round(innerHeight * END / 1000 * (innerHeight > innerWidth ? .273 : .396)), pin: true, scrub: .8,
       onUpdate: s => { prog = s.progress; svel = s.getVelocity(); },
       onRefresh: () => { layout(); render(tnow()); }
     });
@@ -371,27 +390,18 @@
     }).observe(tv);
   }
 
-  /* ---------- um dia no Château: o relógio corre com a rolagem ---------- */
-  const dy = d.querySelector('.dy');
-  if (dy) {
-    const i1 = dy.querySelector('.d1'), i2 = dy.querySelector('.d2'), i3 = dy.querySelector('.d3');
-    const warm = dy.querySelector('.dy-warm'), hh = dy.querySelector('[data-h]'), mm = dy.querySelector('[data-m]');
-    const caps = [...dy.querySelectorAll('.dy-cap')];
+  /* ---------- envelope: abre sozinho com a rolagem e a carta sobe até a metade (sem prender a tela) ---------- */
+  d.querySelectorAll('[data-env]').forEach(env => {
+    const flap = env.querySelector('.env-flap');
     ST.create({
-      trigger: dy, start: 'top top', end: '+=260%', pin: true, scrub: true,
+      trigger: env, start: 'top 82%', end: 'top 26%', scrub: .6,
       onUpdate: s => {
-        const t = s.progress, mins = 10 * 60 + 30 + t * (11.5 * 60), m5 = Math.round(mins / 5) * 5;
-        hh.textContent = String(Math.floor(m5 / 60)).padStart(2, '0');
-        mm.textContent = String(m5 % 60).padStart(2, '0');
-        const a = ramp(.3, .44, t), b = ramp(.64, .78, t);
-        i2.style.opacity = a; i3.style.opacity = b;
-        warm.style.opacity = (a * (1 - b)).toFixed(3);
-        [i1, i2, i3].forEach((el, k) => { const im = el.querySelector('img'); im.style.transform = `scale(${1.1 - .1 * ramp(k / 3, k / 3 + .45, t)})`; });
-        const c = t < .37 ? 0 : t < .71 ? 1 : 2;
-        caps.forEach((cp, j) => cp.classList.toggle('on', j === c));
+        const p = s.progress, f = 180 * ease(ramp(0, .45, p)), l = 62 * ease(ramp(.38, 1, p));
+        env.style.setProperty('--flap', f.toFixed(2)); env.style.setProperty('--lift', l.toFixed(2));
+        flap.classList.toggle('open', f > 90);
       }
     });
-  }
+  });
 
   W.addEventListener('load', () => ST.refresh());
 })();

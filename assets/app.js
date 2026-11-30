@@ -13,12 +13,12 @@
   /* ---------- cabeçalho: some ao descer, volta ao subir ---------- */
   const hd = d.querySelector('.hd'), mb = d.querySelector('.mb'), wa = d.querySelector('.wa-d'), lx = d.querySelector('.lx'), ft = d.querySelector('.ft');
   const fsEls = [...d.querySelectorAll('.tv-stage, .dy')];
-  let lastY = W.scrollY;
+  let lastY = 0;     // lido só na primeira rolagem: ler scrollY aqui forçava um layout inteiro durante o carregamento
   const onScroll = () => {
     const y = W.scrollY, down = y > lastY;
     let heroEnd = innerHeight;
     if (hd && lx) {
-      const sp = lx.parentElement.classList.contains('pin-spacer') ? lx.parentElement : lx;
+      const sp = lx.closest('.lx-wrap') || lx;
       heroEnd = sp.offsetTop + sp.offsetHeight;
       hd.classList.toggle('on-dark', y < heroEnd - hd.offsetHeight);
     }
@@ -31,12 +31,15 @@
     // botões flutuantes saem de cena sobre as telas cheias (tirolesa e "um dia") e sobre o rodapé
     const full = fsEls.some(el => { const r = el.getBoundingClientRect(); return r.top < innerHeight * .5 && r.bottom > innerHeight * .5; });
     if (mb) mb.classList.toggle('show', past && !full);
-    if (wa) wa.classList.toggle('show', past && !full && !(ft && ft.getBoundingClientRect().top < innerHeight - 40));
+    void past; void full;
     lastY = y;
   };
   d.body.classList.add('hd-shown');
+  if (wa) wa.classList.add('show');
+  // cabeçalho volta quando recebe foco pelo teclado (nunca fica foco fora da tela)
+  if (hd) hd.addEventListener('focusin', () => { hd.classList.remove('up'); d.body.classList.add('hd-shown'); });
   W.addEventListener('scroll', onScroll, { passive: true });
-  onScroll();
+  requestAnimationFrame(onScroll);     // estado inicial do cabeçalho no próximo quadro, junto com o layout que ele já faria
 
   /* ---------- menu em tela cheia ---------- */
   const mbtn = d.querySelector('.menu-btn'), mn = d.getElementById('mn');
@@ -86,6 +89,7 @@
     const back = f.querySelector('[data-back]'), next = f.querySelector('[data-next]'), send = f.querySelector('[data-send]');
     const empresa = f.querySelector('[data-empresa]');
     let i = 0;
+    const mesEl = f.elements.mes; if (mesEl) { const t = new Date(); mesEl.min = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`; }
     if (f.dataset.tipo) { const r = f.querySelector(`input[name="tipo"][value="${f.dataset.tipo}"]`); if (r) r.checked = true; }
     const val = n => (f.querySelector(`[name="${n}"]:checked`) || f.elements[n] || {}).value || '';
     const show = () => {
