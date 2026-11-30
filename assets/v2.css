@@ -473,3 +473,5 @@ html:not(.lenis) { scroll-behavior: smooth; }
 .lx-wrap { position: relative; height: 185vh; height: 185svh; }
 .lx-wrap > .lx { position: sticky; top: 0; }
 .no-motion .lx-wrap { height: auto; }
+/* WhatsApp sempre visível: a dica do topo ("acenda as luzes") termina antes do botão */
+.lx-meta { padding-right: 72px; }
